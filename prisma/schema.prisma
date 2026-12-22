@@ -1,0 +1,133 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  STUDENT
+  RESTAURANT_ADMIN
+}
+
+enum HostelZone {
+  GATE_A
+  GATE_B
+  GATE_C
+}
+
+enum PoolStatus {
+  OPEN
+  LOCKED
+  PREPARING
+  AT_PICKUP
+  DELIVERED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+model User {
+  id         String      @id @default(cuid())
+  name       String
+  email      String      @unique
+  hostelZone HostelZone
+  role       Role        @default(STUDENT)
+  createdAt  DateTime    @default(now())
+  poolOrders PoolOrder[]
+
+  @@index([hostelZone])
+}
+
+model Restaurant {
+  id                        String      @id @default(cuid())
+  name                      String
+  cuisine                   String
+  description               String
+  imageUrl                  String
+  rating                    Float
+  prepTimeMins              Int
+  distanceKm                Float
+  baseDeliveryFee           Int
+  minGroupDiscountThreshold Int
+  groupDiscountAmount       Int
+  isOpen                    Boolean     @default(true)
+  isOnCampus                Boolean     @default(false)
+  campusLocation            String?
+  menuItems                 MenuItem[]
+  orderPools                OrderPool[]
+
+  @@index([cuisine])
+  @@index([isOpen])
+  @@index([isOnCampus])
+}
+
+model MenuItem {
+  id           String     @id @default(cuid())
+  restaurantId String
+  name         String
+  description  String
+  price        Int
+  isVeg        Boolean
+  category     String
+  imageUrl     String
+  isAvailable  Boolean    @default(true)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId])
+  @@index([category])
+}
+
+model OrderPool {
+  id              String      @id @default(cuid())
+  restaurantId    String
+  hostelZone      HostelZone
+  pickupPoint     String
+  status          PoolStatus  @default(OPEN)
+  maxParticipants Int         @default(6)
+  expiresAt       DateTime
+  createdAt       DateTime    @default(now())
+  restaurant      Restaurant  @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  orders          PoolOrder[]
+
+  @@index([hostelZone, status])
+  @@index([restaurantId])
+  @@index([expiresAt])
+}
+
+model PoolOrder {
+  id            String        @id @default(cuid())
+  poolId        String
+  userId        String
+  items         Json
+  foodSubtotal  Int
+  deliveryShare Int
+  discountShare Int
+  finalTotal    Int
+  pickupCode    String        @db.VarChar(3)
+  paymentStatus PaymentStatus @default(PENDING)
+  createdAt     DateTime      @default(now())
+  pool          OrderPool     @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([poolId])
+  @@index([userId])
+}
+
+model DemandLog {
+  id         String     @id @default(cuid())
+  dayOfWeek  Int
+  hour       Int
+  hostelZone HostelZone
+  orderCount Int
+  topCuisine String
+  isExamWeek Boolean    @default(false)
+
+  @@index([hostelZone, dayOfWeek, hour])
+  @@index([isExamWeek])
+}
